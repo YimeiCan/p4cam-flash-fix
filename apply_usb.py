@@ -17,14 +17,24 @@ def must_replace(path, old, new, label):
 
 cmake = root / "main/CMakeLists.txt"
 ct = cmake.read_text()
-if "usb_cam.c" not in ct:
-    if "app_main.c" not in ct:
-        sys.exit("CMakeLists.txt 里没有 app_main.c")
+broken = '"app_main.c usb_cam.c rtp_jpeg.c"'
+good = '"app_main.c" "usb_cam.c" "rtp_jpeg.c"'
+if broken in ct:
+    ct = ct.replace(broken, good, 1)
+    cmake.write_text(ct)
+    print("CMakeLists 已拆开文件名")
+elif '"usb_cam.c"' in ct and '"rtp_jpeg.c"' in ct:
+    print("CMakeLists 已经有 usb_cam.c")
+elif '"app_main.c"' in ct:
+    ct = ct.replace('"app_main.c"', good, 1)
+    cmake.write_text(ct)
+    print("CMakeLists ok")
+elif "app_main.c" in ct:
     ct = ct.replace("app_main.c", "app_main.c usb_cam.c rtp_jpeg.c", 1)
     cmake.write_text(ct)
     print("CMakeLists ok")
 else:
-    print("CMakeLists 已经有 usb_cam.c")
+    sys.exit("CMakeLists.txt 里没有 app_main.c")
 
 yml = root / "main/idf_component.yml"
 yt = yml.read_text()
