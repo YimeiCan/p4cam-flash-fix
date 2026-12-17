@@ -38,14 +38,14 @@ else:
 
 yml = root / "main/idf_component.yml"
 yt = yml.read_text()
-yt = yt.replace('espressif/usb_host_uvc: "^2.6.0"', 'espressif/usb_host_uvc: "2.2.0"')
-yt = yt.replace("espressif/usb_host_uvc: '^2.6.0'", 'espressif/usb_host_uvc: "2.2.0"')
+yt = yt.replace('espressif/usb_host_uvc: "2.2.0"', 'espressif/usb_host_uvc: "^2.6.0"')
+yt = yt.replace("espressif/usb_host_uvc: '2.2.0'", 'espressif/usb_host_uvc: "^2.6.0"')
 if "usb_host_uvc" not in yt:
     if not yt.endswith("\n"):
         yt += "\n"
-    yt += '  espressif/usb_host_uvc: "2.2.0"\n'
+    yt += '  espressif/usb_host_uvc: "^2.6.0"\n'
 yml.write_text(yt)
-print("组件 ok", "2.2.0" if 'usb_host_uvc: "2.2.0"' in yt or "2.2.0" in yml.read_text() else "check")
+print("组件 ok")
 
 must_replace(
     "main/app_main.c",
