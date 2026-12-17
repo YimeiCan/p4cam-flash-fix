@@ -9,14 +9,26 @@ tuning = Path("main/isp/imx708_tuning.json")
 data = json.loads(tuning.read_text())
 awb = data["IMX708"]["awb"]
 awb["model"] = 0
-awb["red_gain_scale"] = 0.96
-awb["blue_gain_scale"] = 1.06
+awb["red_gain_scale"] = 1.0
+awb["blue_gain_scale"] = 1.0
+awb["min_red_gain_step"] = 0.03
+awb["min_blue_gain_step"] = 0.03
+# Raspberry Pi IMX708 daylight matrix (5910K). The old single matrix
+# boosted blue too hard, so small gain changes jumped between yellow and green.
+data["IMX708"]["acc"]["ccm"]["table"] = [{
+    "color_temp": 0,
+    "matrix": [
+        1.56879, -0.42159, -0.14719,
+        -0.27275, 1.59354, -0.32079,
+        -0.02862, -0.40662, 1.43525,
+    ],
+}]
 agc = data["IMX708"].get("agc", {})
 luma = agc.get("luma_adjust")
 if isinstance(luma, dict) and "target" in luma:
     luma["target"] = 118
 tuning.write_text(json.dumps(data, indent=2) + "\n")
-print("白平衡改到红 0.98、蓝 1.03")
+print("已换成 IMX708 日光色彩矩阵，自动白平衡小步调整")
 
 isp = Path("main/isp_controls.c")
 src = isp.read_text()
