@@ -16,7 +16,7 @@ luma = agc.get("luma_adjust")
 if isinstance(luma, dict) and "target" in luma:
     luma["target"] = 118
 tuning.write_text(json.dumps(data, indent=2) + "\n")
-print("白平衡改到红 0.96、蓝 1.06")
+print("白平衡改到红 0.98、蓝 1.03")
 
 isp = Path("main/isp_controls.c")
 src = isp.read_text()
