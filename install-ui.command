@@ -16,5 +16,18 @@ if [ -z "$PORT" ]; then
 fi
 echo "烧录端口: $PORT"
 echo "开始编译并烧录，第一次会下载 USB 库，请不要关窗口..."
-idf.py -p "$PORT" build flash
+idf.py -p "$PORT" build flash || {
+  echo "----- 编译失败，最后一段日志 -----"
+  python3 - << 'PY'
+from pathlib import Path
+for name in ("idf_py_stderr_output", "idf_py_stdout_output"):
+    logs = sorted(Path("build/log").glob(name + "_*"))
+    if not logs:
+        continue
+    text = logs[-1].read_text(errors="replace").strip().splitlines()
+    print(logs[-1].name)
+    print("\n".join(text[-80:]))
+PY
+  exit 1
+}
 echo "烧录完成。打开网页，配置 → 视频，可以选择板载摄像头或 USB 摄像头。"
