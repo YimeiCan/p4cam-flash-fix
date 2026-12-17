@@ -209,15 +209,15 @@ print("补丁完成")
 
 defaults = root / "sdkconfig.defaults"
 text = defaults.read_text() if defaults.exists() else ""
-extra = ""
+lines = []
+for line in text.splitlines(True):
+    if "USB_HOST_HW_BUFFER_BIAS_IN" in line:
+        continue
+    lines.append(line)
+text = "".join(lines)
 if "USB_HOST_CONTROL_TRANSFER_MAX_SIZE" not in text:
-    extra += "\nCONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=2048\n"
-if "USB_HOST_HW_BUFFER_BIAS_IN" not in text:
-    extra += "CONFIG_USB_HOST_HW_BUFFER_BIAS_IN=y\n"
-if extra:
     if text and not text.endswith("\n"):
         text += "\n"
-    defaults.write_text(text + extra)
-    print("已加大 USB 控制传输")
-else:
-    print("USB 配置已经有了")
+    text += "CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=2048\n"
+defaults.write_text(text)
+print("USB 配置已整理")
