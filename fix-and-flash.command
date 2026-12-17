@@ -161,10 +161,8 @@ esp_err_t encoder_start(encoder_ctx_t *ctx, uint32_t width, uint32_t height, uin
     /* H.264/JPEG USERPTR rejects the CSI mmap pointer when it is short of the
      * cache-line alignment or the aligned sizeimage. Own the source buffer. */
     free_scratch(ctx);
-    size_t align = 64;
-    if (esp_cache_get_alignment(MALLOC_CAP_SPIRAM | MALLOC_CAP_CACHE_ALIGNED, &align) != ESP_OK || align < 64) {
-        align = 64;
-    }
+    /* ESP32-P4 cache line is 64 or 128. 128 is always a valid multiple. */
+    size_t align = 128;
     uint32_t scratch_size = (ctx->input_size + (uint32_t)align - 1) & ~((uint32_t)align - 1);
     ctx->src_scratch = heap_caps_aligned_alloc(align, scratch_size,
                                                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT | MALLOC_CAP_CACHE_ALIGNED);
