@@ -97,7 +97,13 @@ td:first-child { color:var(--muted); width:140px; }
     </section>
 
     <section id="video" class="panel">
-      <h2>视频</h2>
+      <h2>摄像头</h2>
+      <label class="check"><input name="source" type="radio" value="csi"> 板载 IMX708</label>
+      <label class="check"><input name="source" type="radio" value="usb"> USB 摄像头（扁的方口）</label>
+      <p class="hint" id="src-state">同一时间只用一个。切换后会重启。USB 摄像头不要插在 Type-C 上。</p>
+      <button class="go" id="save-source" type="button">切换并重启</button>
+      <div class="bar" id="msg-source"></div>
+      <h2 style="margin-top:22px">视频</h2>
       <div class="field"><span>分辨率</span>
         <select id="res">
           <option value="1920x1080">1920 × 1080</option>
@@ -224,9 +230,37 @@ function fill(d) {
   $("sys-heap").textContent = d.free_heap ? Math.round(d.free_heap / 1024) + " KB" : "-";
   $("sys-enc").textContent = (d.encoded != null ? d.encoded : "-") + "，丢帧 RTSP " + (d.drop_rtsp || 0) + " / 预览 " + (d.drop_web || 0);
 }
+function loadSource() {
+  fetch("/api/source").then(function (r) { return r.json(); }).then(function (d) {
+    var radios = document.querySelectorAll("input[name=source]");
+    for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === d.source;
+    var st = d.usb_state || "";
+    var text = "同一时间只用一个。切换后会重启。USB 摄像头插在扁的方口，不要插 Type-C。";
+    if (d.source === "usb") {
+      if (st === "wait") text = "正在等 USB 摄像头。请确认插在方口，并且是电脑能认出的那种。";
+      else if (st === "mjpeg") text = "USB 摄像头已打开（MJPEG）。预览和 RTSP 都走这一路。";
+      else if (st === "h264") text = "USB 摄像头已打开（H.264）。请用 VLC 看 RTSP，浏览器预览可能没有画面。";
+    }
+    $("src-state").textContent = text;
+  }).catch(function () {});
+}
 function loadInfo() {
   fetch("/api/info").then(function (r) { return r.json(); }).then(fill).catch(function () {});
+  loadSource();
 }
+$("save-source").onclick = function () {
+  var picked = "csi";
+  var radios = document.querySelectorAll("input[name=source]");
+  for (var i = 0; i < radios.length; i++) if (radios[i].checked) picked = radios[i].value;
+  setMsg("msg-source", "正在切换，摄像头会重启…");
+  $("save-source").disabled = true;
+  post("/api/source", "source=" + encodeURIComponent(picked)).then(function () {
+    setTimeout(function () { location.href = "/"; }, 8000);
+  }).catch(function () {
+    $("save-source").disabled = false;
+    setMsg("msg-source", "切换失败", true);
+  });
+};
 function post(url, body) {
   return fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body })
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); });
