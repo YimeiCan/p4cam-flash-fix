@@ -9,14 +9,14 @@ tuning = Path("main/isp/imx708_tuning.json")
 data = json.loads(tuning.read_text())
 awb = data["IMX708"]["awb"]
 awb["model"] = 0
-awb["red_gain_scale"] = 0.90
-awb["blue_gain_scale"] = 1.18
+awb["red_gain_scale"] = 0.96
+awb["blue_gain_scale"] = 1.06
 agc = data["IMX708"].get("agc", {})
 luma = agc.get("luma_adjust")
 if isinstance(luma, dict) and "target" in luma:
     luma["target"] = 118
 tuning.write_text(json.dumps(data, indent=2) + "\n")
-print("白平衡改为自动，并往冷色偏一点: red_gain_scale=0.90 blue_gain_scale=1.18")
+print("白平衡改到红 0.96、蓝 1.06")
 
 isp = Path("main/isp_controls.c")
 src = isp.read_text()
