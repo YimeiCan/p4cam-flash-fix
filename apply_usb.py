@@ -38,14 +38,14 @@ else:
 
 yml = root / "main/idf_component.yml"
 yt = yml.read_text()
+yt = yt.replace('espressif/usb_host_uvc: "^2.6.0"', 'espressif/usb_host_uvc: "2.2.0"')
+yt = yt.replace("espressif/usb_host_uvc: '^2.6.0'", 'espressif/usb_host_uvc: "2.2.0"')
 if "usb_host_uvc" not in yt:
     if not yt.endswith("\n"):
         yt += "\n"
-    yt += '  espressif/usb_host_uvc: "^2.6.0"\n'
-    yml.write_text(yt)
-    print("组件 ok")
-else:
-    print("组件已经有 usb_host_uvc")
+    yt += '  espressif/usb_host_uvc: "2.2.0"\n'
+yml.write_text(yt)
+print("组件 ok", "2.2.0" if 'usb_host_uvc: "2.2.0"' in yt or "2.2.0" in yml.read_text() else "check")
 
 must_replace(
     "main/app_main.c",
@@ -206,3 +206,18 @@ if "api_source_get" not in web:
 else:
     print("web source 已经有了")
 print("补丁完成")
+
+defaults = root / "sdkconfig.defaults"
+text = defaults.read_text() if defaults.exists() else ""
+extra = ""
+if "USB_HOST_CONTROL_TRANSFER_MAX_SIZE" not in text:
+    extra += "\nCONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=2048\n"
+if "USB_HOST_HW_BUFFER_BIAS_IN" not in text:
+    extra += "CONFIG_USB_HOST_HW_BUFFER_BIAS_IN=y\n"
+if extra:
+    if text and not text.endswith("\n"):
+        text += "\n"
+    defaults.write_text(text + extra)
+    print("已加大 USB 控制传输")
+else:
+    print("USB 配置已经有了")
