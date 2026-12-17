@@ -2,7 +2,15 @@
 set -e
 cd /Users/fay/Projects/esp32p4-imx708-poe-cam
 BASE=https://raw.githubusercontent.com/YimeiCan/p4cam-flash-fix/main
-curl -fsSL "$BASE/index.html" -o main/index.html
+EMBED=$(python3 -c '
+import re
+t=open("main/CMakeLists.txt").read()
+m=re.search(r"EMBED_FILES\s+\"([^\"]+)\"", t)
+print(m.group(1) if m else "www/index.html")
+')
+mkdir -p "main/$(dirname "$EMBED")"
+echo "网页写入 main/$EMBED"
+curl -fsSL "$BASE/index.html" -o "main/$EMBED"
 curl -fsSL "$BASE/usb_cam.c" -o main/usb_cam.c
 curl -fsSL "$BASE/usb_cam.h" -o main/usb_cam.h
 curl -fsSL "$BASE/rtp_jpeg.c" -o main/rtp_jpeg.c
@@ -14,19 +22,13 @@ if [ -z "$PORT" ]; then
   echo "没找到开发板，USB-C 插上后再运行一次"
   exit 1
 fi
-BIN=$(ls build/*.bin 2>/dev/null | grep -v bootloader | grep -v partition | head -1 || true)
-if [ -z "$BIN" ] || ! grep -a -q "网络摄像机" "$BIN"; then
-  echo "固件里还没有新网页，开始编译..."
-  idf.py build
-  BIN=$(ls build/*.bin | grep -v bootloader | grep -v partition | head -1)
-fi
+echo "烧录端口: $PORT"
+echo "开始编译并烧录，请不要关窗口..."
+idf.py -p "$PORT" build
+BIN=build/esp32p4_imx708_poe_cam.bin
 if ! grep -a -q "网络摄像机" "$BIN"; then
-  echo "编译完的固件里仍然没有新网页。CMake 嵌入的可能不是 main/index.html"
-  grep -n "index.html" main/CMakeLists.txt || true
+  echo "固件里还是没有新网页"
   exit 1
 fi
-echo "固件已包含新网页: $BIN"
-echo "烧录端口: $PORT"
-echo "正在切换到新程序分区并烧录..."
-idf.py -p "$PORT" erase-otadata flash
+idf.py -p "$PORT" flash
 echo "烧录完成。用无痕窗口打开原来的地址，页面顶部应是「预览」「配置」。"
