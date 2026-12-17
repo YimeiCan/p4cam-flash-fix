@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网络摄像机</title>
+<style>
+:root { --bg:#e8eaee; --top:#2b2b2b; --side:#f7f7f8; --line:#d5d8de; --ink:#222; --muted:#667; --blue:#1f6feb; --orange:#f60; }
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; font:14px/1.45 "PingFang SC","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); }
+header { height:48px; background:var(--top); color:#fff; display:flex; align-items:center; padding:0 16px; gap:28px; }
+header .name { font-weight:600; letter-spacing:.5px; }
+header nav { display:flex; height:100%; }
+header nav button { background:none; border:0; color:#ddd; padding:0 18px; cursor:pointer; font:inherit; }
+header nav button.on { color:#fff; box-shadow:inset 0 -3px 0 var(--orange); }
+#app { display:flex; height:calc(100% - 48px); }
+aside { width:200px; background:var(--side); border-right:1px solid var(--line); padding:8px 0; }
+aside button { display:block; width:100%; text-align:left; background:none; border:0; border-left:3px solid transparent; padding:11px 16px; cursor:pointer; color:#333; font:inherit; }
+aside button.on { background:#fff; border-left-color:var(--orange); color:#000; font-weight:600; }
+main { flex:1; overflow:auto; padding:16px 20px 28px; }
+.panel { display:none; background:#fff; border:1px solid var(--line); border-radius:2px; padding:16px 18px 20px; max-width:980px; }
+.panel.on { display:block; }
+h2 { margin:0 0 14px; font-size:16px; font-weight:600; }
+.preview { display:grid; grid-template-columns:1fr 280px; gap:14px; max-width:1180px; }
+.preview img { width:100%; background:#111; min-height:240px; display:block; }
+.card { background:#fff; border:1px solid var(--line); padding:12px 14px; }
+.card p { margin:6px 0; word-break:break-all; }
+.card code { font-size:12px; }
+label.row { display:grid; grid-template-columns:120px 1fr 64px; gap:10px; align-items:center; margin:10px 0; }
+label.row input[type=range] { width:100%; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:0 28px; }
+.field { margin:10px 0; }
+.field span { display:block; color:var(--muted); margin-bottom:4px; }
+input[type=text], input[type=password], input[type=number], select {
+  width:100%; max-width:320px; height:32px; border:1px solid #c5c8ce; padding:0 8px; font:inherit; background:#fff;
+}
+.check { display:flex; align-items:center; gap:8px; margin:10px 0; }
+button.go { background:var(--blue); color:#fff; border:0; height:32px; padding:0 18px; cursor:pointer; font:inherit; }
+button.go.gray { background:#6b7280; }
+button.go:disabled { opacity:.6; cursor:default; }
+.bar { margin-top:12px; color:#0a7a32; min-height:20px; }
+.bar.err { color:#b42318; }
+.hint { color:var(--muted); font-size:12px; margin-top:6px; }
+table { border-collapse:collapse; width:100%; max-width:640px; }
+td { border-bottom:1px solid var(--line); padding:8px 10px; }
+td:first-child { color:var(--muted); width:140px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="name">网络摄像机</div>
+  <nav>
+    <button id="tab-live" class="on" type="button">预览</button>
+    <button id="tab-cfg" type="button">配置</button>
+  </nav>
+</header>
+<div id="app">
+  <aside id="side" hidden>
+    <button type="button" data-page="image" class="on">图像</button>
+    <button type="button" data-page="video">视频</button>
+    <button type="button" data-page="net">网络</button>
+    <button type="button" data-page="sys">系统</button>
+  </aside>
+  <main>
+    <section id="live" class="preview">
+      <img id="view" alt="预览">
+      <div class="card">
+        <h2>主码流</h2>
+        <p>分辨率 <b id="s-res">-</b></p>
+        <p>帧率 <b id="s-fps">-</b></p>
+        <p>码率 <b id="s-br">-</b></p>
+        <p>编码耗时 <b id="s-us">-</b></p>
+        <p>RTSP</p>
+        <p><code id="s-rtsp">-</code></p>
+        <p class="hint">预览是 MJPEG，录像主码流是 RTSP H.264。用 VLC 或 ffplay 打开上面的地址。</p>
+      </div>
+    </section>
+
+    <section id="image" class="panel">
+      <h2>图像调节</h2>
+      <div class="grid">
+        <div>
+          <label class="row">亮度 <input id="brightness" type="range" min="-64" max="64" value="0"> <b id="brightness-v">0</b></label>
+          <label class="row">对比度 <input id="contrast" type="range" min="0" max="255" value="128"> <b id="contrast-v">128</b></label>
+          <label class="row">饱和度 <input id="saturation" type="range" min="0" max="255" value="128"> <b id="saturation-v">128</b></label>
+        </div>
+        <div>
+          <label class="row">预览质量 <input id="jpeg_quality" type="range" min="20" max="90" value="55"> <b id="jpeg_quality-v">55</b></label>
+          <label class="row">预览帧率 <input id="mjpeg_fps" type="range" min="1" max="15" value="6"> <b id="mjpeg_fps-v">6</b></label>
+          <label class="check"><input id="hflip" type="checkbox"> 左右翻转</label>
+          <label class="check"><input id="vflip" type="checkbox"> 上下翻转</label>
+        </div>
+      </div>
+      <p class="hint">白平衡由摄像头自动处理，会跟着光线变，这里不再手调红蓝。亮度和预览质量保存后马上生效。</p>
+      <button class="go" id="save-image" type="button">保存</button>
+      <div class="bar" id="msg-image"></div>
+    </section>
+
+    <section id="video" class="panel">
+      <h2>视频</h2>
+      <div class="field"><span>分辨率</span>
+        <select id="res">
+          <option value="1920x1080">1920 × 1080</option>
+          <option value="1280x720">1280 × 720</option>
+          <option value="640x480">640 × 480</option>
+        </select>
+      </div>
+      <div class="field"><span>主码流帧率</span><input id="fps" type="number" min="1" max="30" value="15"></div>
+      <div class="field"><span>码率 (kbps)</span><input id="bitrate" type="number" min="500" max="8000" step="100" value="4000"></div>
+      <div class="field"><span>I 帧间隔 (GOP)</span><input id="gop" type="number" min="1" max="60" value="5"></div>
+      <p class="hint">分辨率和主码流帧率保存后要重启才生效。码率和 I 帧间隔会立即写入，重启后一定生效。</p>
+      <button class="go" id="save-video" type="button">保存</button>
+      <button class="go gray" id="reboot-video" type="button" hidden>立即重启</button>
+      <div class="bar" id="msg-video"></div>
+    </section>
+
+    <section id="net" class="panel">
+      <h2>网络</h2>
+      <table>
+        <tr><td>网口 IP</td><td id="n-eth">-</td></tr>
+        <tr><td>Wi-Fi IP</td><td id="n-sta">-</td></tr>
+        <tr><td>热点</td><td id="n-ap">-</td></tr>
+        <tr><td>热点 IP</td><td id="n-apip">-</td></tr>
+      </table>
+      <h2 style="margin-top:18px">连接无线网络</h2>
+      <div class="field"><span>名称</span><input id="ssid" type="text" maxlength="32" autocomplete="off"></div>
+      <div class="field"><span>密码</span><input id="password" type="password" maxlength="64" autocomplete="off"></div>
+      <button class="go" id="save-wifi" type="button">保存并连接</button>
+      <button class="go gray" id="clear-wifi" type="button">清除已存 Wi-Fi</button>
+      <div class="bar" id="msg-net"></div>
+    </section>
+
+    <section id="sys" class="panel">
+      <h2>系统</h2>
+      <table>
+        <tr><td>固件版本</td><td id="sys-ver">-</td></tr>
+        <tr><td>编译时间</td><td id="sys-date">-</td></tr>
+        <tr><td>运行时间</td><td id="sys-up">-</td></tr>
+        <tr><td>剩余内存</td><td id="sys-heap">-</td></tr>
+        <tr><td>已编码帧</td><td id="sys-enc">-</td></tr>
+      </table>
+      <p style="margin-top:16px">
+        <button class="go" id="reboot" type="button">重启</button>
+      </p>
+      <h2 style="margin-top:8px">升级固件</h2>
+      <div class="field"><span>选择 .bin 文件</span><input id="ota-file" type="file" accept=".bin,application/octet-stream"></div>
+      <button class="go" id="ota" type="button">开始升级</button>
+      <div class="bar" id="msg-sys"></div>
+      <p class="hint">升级成功后摄像头会自己重启。不要中途断电。</p>
+    </section>
+  </main>
+</div>
+<script>
+var info = {};
+function $(id) { return document.getElementById(id); }
+function setMsg(id, text, err) {
+  var el = $(id);
+  el.textContent = text || "";
+  el.className = "bar" + (err ? " err" : "");
+}
+function bindRange(id) {
+  var el = $(id);
+  var out = $(id + "-v");
+  function sync() { out.textContent = el.value; }
+  el.addEventListener("input", sync);
+  sync();
+}
+["brightness","contrast","saturation","jpeg_quality","mjpeg_fps"].forEach(bindRange);
+
+function showLive(on) {
+  $("live").style.display = on ? "grid" : "none";
+  $("view").src = on ? "/stream.mjpeg" : "";
+  $("side").hidden = on;
+  $("tab-live").className = on ? "on" : "";
+  $("tab-cfg").className = on ? "" : "on";
+  document.querySelectorAll(".panel").forEach(function (p) { p.classList.remove("on"); });
+}
+function showPage(name) {
+  showLive(false);
+  document.querySelectorAll("aside button").forEach(function (b) {
+    b.className = b.getAttribute("data-page") === name ? "on" : "";
+  });
+  $(name).classList.add("on");
+}
+$("tab-live").onclick = function () { showLive(true); };
+$("tab-cfg").onclick = function () { showPage("image"); };
+document.querySelectorAll("aside button").forEach(function (b) {
+  b.onclick = function () { showPage(b.getAttribute("data-page")); };
+});
+
+function fill(d) {
+  info = d;
+  $("s-res").textContent = (d.width || "-") + " × " + (d.height || "-");
+  $("s-fps").textContent = (d.fps != null ? d.fps.toFixed ? d.fps.toFixed(1) : d.fps : "-") + "（设置 " + (d.cfg_fps || "-") + "）";
+  $("s-br").textContent = d.bitrate ? Math.round(d.bitrate / 1000) + " kbps" : "-";
+  $("s-us").textContent = d.encode_us ? (d.encode_us / 1000).toFixed(1) + " ms" : "-";
+  $("s-rtsp").textContent = "rtsp://" + (d.ip || "0.0.0.0") + ":554/stream";
+  ["brightness","contrast","saturation","jpeg_quality","mjpeg_fps"].forEach(function (k) {
+    if (d[k] != null) { $(k).value = d[k]; $(k + "-v").textContent = d[k]; }
+  });
+  $("hflip").checked = !!d.hflip;
+  $("vflip").checked = !!d.vflip;
+  var res = (d.width || 1920) + "x" + (d.height || 1080);
+  var sel = $("res");
+  var found = false;
+  for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === res) found = true;
+  if (!found) {
+    var opt = document.createElement("option");
+    opt.value = res; opt.textContent = res;
+    sel.appendChild(opt);
+  }
+  sel.value = res;
+  if (d.cfg_fps) $("fps").value = d.cfg_fps;
+  if (d.bitrate) $("bitrate").value = Math.round(d.bitrate / 1000);
+  if (d.gop) $("gop").value = d.gop;
+  $("n-eth").textContent = d.eth_ip || "-";
+  $("n-sta").textContent = (d.sta_connected ? d.wifi_sta_ip : "未连接") + (d.sta_ssid ? "  " + d.sta_ssid : "");
+  $("n-ap").textContent = (d.ap_ssid || "-") + (d.ap_started ? "  已开启" : "");
+  $("n-apip").textContent = d.wifi_ap_ip || "-";
+  $("sys-ver").textContent = d.app_version || "-";
+  $("sys-date").textContent = d.app_date || "-";
+  var s = d.uptime_s || 0;
+  $("sys-up").textContent = Math.floor(s / 3600) + " 小时 " + Math.floor((s % 3600) / 60) + " 分";
+  $("sys-heap").textContent = d.free_heap ? Math.round(d.free_heap / 1024) + " KB" : "-";
+  $("sys-enc").textContent = (d.encoded != null ? d.encoded : "-") + "，丢帧 RTSP " + (d.drop_rtsp || 0) + " / 预览 " + (d.drop_web || 0);
+}
+function loadInfo() {
+  fetch("/api/info").then(function (r) { return r.json(); }).then(fill).catch(function () {});
+}
+function post(url, body) {
+  return fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); });
+}
+function imageBody() {
+  var p = [];
+  ["brightness","contrast","saturation","jpeg_quality","mjpeg_fps"].forEach(function (k) {
+    p.push(k + "=" + encodeURIComponent($(k).value));
+  });
+  p.push("awb_enable=1");
+  p.push("hflip=" + ($("hflip").checked ? 1 : 0));
+  p.push("vflip=" + ($("vflip").checked ? 1 : 0));
+  return p.join("&");
+}
+$("save-image").onclick = function () {
+  setMsg("msg-image", "正在保存…");
+  post("/api/settings", imageBody()).then(function (x) {
+    setMsg("msg-image", x.ok ? "已保存" : "保存失败", !x.ok);
+    loadInfo();
+  }).catch(function () { setMsg("msg-image", "保存失败", true); });
+};
+$("save-video").onclick = function () {
+  setMsg("msg-video", "正在保存…");
+  var body = imageBody()
+    + "&res=" + encodeURIComponent($("res").value)
+    + "&fps=" + encodeURIComponent($("fps").value)
+    + "&bitrate=" + encodeURIComponent(String(Math.round(Number($("bitrate").value) * 1000)))
+    + "&gop=" + encodeURIComponent($("gop").value);
+  post("/api/settings", body).then(function (x) {
+    var need = x.j && x.j.reboot_required;
+    setMsg("msg-video", x.ok ? (need ? "已保存。分辨率或帧率要重启后才生效。" : "已保存") : "保存失败", !x.ok);
+    $("reboot-video").hidden = !need;
+    loadInfo();
+  }).catch(function () { setMsg("msg-video", "保存失败", true); });
+};
+function doReboot(msgId) {
+  setMsg(msgId, "正在重启…");
+  fetch("/api/reboot", { method: "POST" }).catch(function () {});
+  setTimeout(function () { location.href = "/"; }, 8000);
+}
+$("reboot-video").onclick = function () { doReboot("msg-video"); };
+$("reboot").onclick = function () { doReboot("msg-sys"); };
+$("save-wifi").onclick = function () {
+  var ssid = $("ssid").value.trim();
+  if (!ssid) { setMsg("msg-net", "请填写网络名称", true); return; }
+  setMsg("msg-net", "正在保存…");
+  post("/api/wifi", "ssid=" + encodeURIComponent(ssid) + "&password=" + encodeURIComponent($("password").value))
+    .then(function (x) {
+      setMsg("msg-net", x.ok ? "已保存，正在连接。连上后可在上面看到 Wi-Fi IP。" : "保存失败", !x.ok);
+      $("password").value = "";
+      setTimeout(loadInfo, 4000);
+    }).catch(function () { setMsg("msg-net", "保存失败", true); });
+};
+$("clear-wifi").onclick = function () {
+  post("/api/wifi/clear", "").then(function (x) {
+    setMsg("msg-net", x.ok ? "已清除" : "清除失败", !x.ok);
+    loadInfo();
+  });
+};
+$("ota").onclick = function () {
+  var f = $("ota-file").files[0];
+  if (!f) { setMsg("msg-sys", "请先选择固件文件", true); return; }
+  setMsg("msg-sys", "正在上传…");
+  $("ota").disabled = true;
+  var xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/ota");
+  xhr.setRequestHeader("Content-Type", "application/octet-stream");
+  xhr.upload.onprogress = function (e) {
+    if (e.lengthComputable) setMsg("msg-sys", "正在上传 " + Math.round(e.loaded * 100 / e.total) + "%");
+  };
+  xhr.onload = function () {
+    $("ota").disabled = false;
+    if (xhr.status >= 200 && xhr.status < 300) {
+      setMsg("msg-sys", "升级完成，摄像头正在重启…");
+      setTimeout(function () { location.href = "/"; }, 12000);
+    } else {
+      setMsg("msg-sys", "升级失败 " + xhr.status, true);
+    }
+  };
+  xhr.onerror = function () { $("ota").disabled = false; setMsg("msg-sys", "升级失败", true); };
+  xhr.send(f);
+};
+showLive(true);
+loadInfo();
+setInterval(loadInfo, 3000);
+</script>
+</body>
+</html>
