@@ -221,3 +221,36 @@ if "USB_HOST_CONTROL_TRANSFER_MAX_SIZE" not in text:
     text += "CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=2048\n"
 defaults.write_text(text)
 print("USB 配置已整理")
+
+kpath = root / "main/Kconfig.projbuild"
+if kpath.exists():
+    names = (
+        "ESP_HOSTED_HOST_USB_CDC_ACM_MANIFEST",
+        "ESP_HOSTED_HOST_USB_CHERRYUSB_MANIFEST",
+        "ESP_HOSTED_HOST_USB_RNDIS_MANIFEST",
+    )
+    lines = kpath.read_text().splitlines(keepends=True)
+    out = []
+    i = 0
+    removed = 0
+    while i < len(lines):
+        head = lines[i].strip()
+        if head.startswith("config ") and any(name == head.split()[1] for name in names):
+            removed += 1
+            i += 1
+            while i < len(lines):
+                nxt = lines[i]
+                bare = nxt.strip()
+                if bare and not nxt.startswith((" ", "\t", "#")):
+                    break
+                i += 1
+            continue
+        out.append(lines[i])
+        i += 1
+    if removed:
+        kpath.write_text("".join(out))
+        print("已去掉重复的 USB 配置", removed)
+    else:
+        print("没有重复的 USB 配置")
+else:
+    print("没有 Kconfig.projbuild")
