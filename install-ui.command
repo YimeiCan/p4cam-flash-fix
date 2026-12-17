@@ -10,7 +10,7 @@ curl -fsSL "$BASE/apply_usb.py" -o /tmp/apply_usb.py
 python3 /tmp/apply_usb.py
 rm -rf managed_components/espressif__usb_host_uvc managed_components/espressif__usb
 rm -f dependencies.lock
-rm -rf build/config build/CMakeCache.txt build/build.ninja build/CMakeFiles
+rm -rf build
 . /Users/fay/esp/esp-idf-v5.5.5/export.sh
 PORT=$(ls /dev/cu.usbmodem* 2>/dev/null | head -1 || true)
 if [ -z "$PORT" ]; then
@@ -18,18 +18,23 @@ if [ -z "$PORT" ]; then
   exit 1
 fi
 echo "烧录端口: $PORT"
-echo "开始编译并烧录，第一次会下载 USB 库，请不要关窗口..."
+echo "开始编译并烧录。这次会清空旧的编译目录，时间会久一些，请不要关窗口..."
 idf.py -p "$PORT" build flash || {
-  echo "----- 编译失败，最后一段日志 -----"
+  echo "----- 真正的错误 -----"
   python3 - << 'PY'
 from pathlib import Path
-for name in ("idf_py_stderr_output", "idf_py_stdout_output"):
-    logs = sorted(Path("build/log").glob(name + "_*"))
-    if not logs:
-        continue
-    text = logs[-1].read_text(errors="replace").strip().splitlines()
-    print(logs[-1].name)
-    print("\n".join(text[-80:]))
+logs = sorted(Path("build/log").glob("idf_py_stderr_output_*"), key=lambda p: p.stat().st_mtime)
+if not logs:
+    raise SystemExit("没有日志")
+lines = logs[-1].read_text(errors="replace").splitlines()
+idx = None
+for i, line in enumerate(lines):
+    if "Configuring incomplete" in line or "Failed to run kconfgen" in line or "Missing required kconfig" in line:
+        idx = i
+if idx is None:
+    idx = len(lines) - 1
+start = max(0, idx - 50)
+print("\n".join(lines[start:idx + 6]))
 PY
   exit 1
 }
