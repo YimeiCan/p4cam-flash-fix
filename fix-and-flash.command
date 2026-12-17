@@ -309,26 +309,56 @@ if p.exists():
 else:
     print("没有 main/CMakeLists.txt")
 ENDPY
-if [ -z "${IDF_PATH:-}" ] || [ ! -f "${IDF_PATH:-}/export.sh" ]; then
-  IDF=""
-  for d in "$HOME/esp/esp-idf" "$HOME/esp-idf" "$HOME/esp/v5.5.5/esp-idf" "$HOME/esp/v5.5/esp-idf" "$HOME/esp/esp-idf-v5.5.5"; do
-    if [ -f "$d/export.sh" ]; then IDF="$d"; break; fi
+pick_idf() {
+  local d ver
+  local -a found=()
+  local f
+  for f in "$HOME/.zshrc" "$HOME/.zprofile" "$HOME/.bashrc" "$HOME/.bash_profile" \
+           "/Users/fay/Projects/esp32p4-imx708-poe-cam/.vscode/settings.json"; do
+    [ -f "$f" ] || continue
+    while IFS= read -r d; do
+      d="${d%/}"
+      [ -f "$d/export.sh" ] && found+=("$d")
+    done < <(grep -oE '/[^"'"'"' ]+/esp-idf[^"'"'"' ]*' "$f" 2>/dev/null | sed 's|/export.sh$||')
   done
-  if [ -z "$IDF" ]; then
-    found=$(mdfind 'kMDItemFSName == "export.sh"' 2>/dev/null | grep '/esp-idf/export.sh$' | head -1 || true)
-    if [ -n "$found" ]; then IDF=$(dirname "$found"); fi
+  local extra
+  extra=$(
+    { find "$HOME/esp" "$HOME/.espressif" -maxdepth 5 -type f -name export.sh 2>/dev/null
+      mdfind 'kMDItemFSName == "export.sh"' 2>/dev/null | grep '/esp-idf' || true
+    } | sed 's|/export.sh$||' | awk 'NF && !seen[$0]++'
+  )
+  while IFS= read -r d; do
+    [ -n "$d" ] && found+=("$d")
+  done <<< "$extra"
+  local best="" best_rank=0
+  for d in "${found[@]}"; do
+    [ -f "$d/export.sh" ] || continue
+    ver=""
+    if [ -f "$d/version.txt" ]; then ver=$(head -1 "$d/version.txt"); fi
+    if bash -c '. "$1/export.sh" >/tmp/idf-pick.log 2>&1' _ "$d"; then
+      local rank=1
+      case "$ver$d" in
+        *5.5.5*) rank=50 ;;
+        *5.5*) rank=40 ;;
+        *5.*) rank=20 ;;
+      esac
+      echo "可用 IDF: $d ${ver:+($ver)}"
+      if [ "$rank" -gt "$best_rank" ]; then best="$d"; best_rank=$rank; fi
+    else
+      echo "跳过（Python 环境没有装好）: $d ${ver:+($ver)}"
+    fi
+  done
+  if [ -z "$best" ]; then
+    echo "没有找到能用的 ESP-IDF 5.5。请把下面两行的结果发给我："
+    echo "ls -d ~/esp ~/esp/* ~/.espressif ~/.espressif/* 2>/dev/null"
+    ls -d "$HOME/esp" "$HOME/esp"/* "$HOME/.espressif" "$HOME/.espressif"/* 2>/dev/null || true
+    return 1
   fi
-  if [ -z "$IDF" ]; then
-    echo "找不到 ESP-IDF。请把下面命令的结果发给我："
-    echo "ls -d ~/esp ~/esp/* ~/esp-idf 2>/dev/null"
-    ls -d "$HOME/esp" "$HOME/esp"/* "$HOME/esp-idf" 2>/dev/null || true
-    exit 1
-  fi
-  echo "使用 IDF: $IDF"
-  . "$IDF/export.sh"
-else
-  echo "使用已有 IDF: $IDF_PATH"
-fi
+  echo "使用 IDF: $best"
+  # shellcheck disable=SC1090
+  . "$best/export.sh"
+}
+pick_idf
 PORT=$(ls /dev/cu.usbmodem* 2>/dev/null | head -1 || true)
 if [ -z "$PORT" ]; then
   echo "没找到开发板。请把 USB 线插到 Mac 上，然后重新把这个文件拖进终端再运行一次。"
