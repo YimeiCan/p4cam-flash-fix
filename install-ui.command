@@ -16,6 +16,7 @@ curl -fsSL "$BASE/usb_cam.h" -o main/usb_cam.h
 curl -fsSL "$BASE/rtp_jpeg.c" -o main/rtp_jpeg.c
 curl -fsSL "$BASE/apply_usb.py" -o /tmp/apply_usb.py
 python3 /tmp/apply_usb.py
+grep -q "save-source" "main/$EMBED"
 . /Users/fay/esp/esp-idf-v5.5.5/export.sh
 PORT=$(ls /dev/cu.usbmodem* 2>/dev/null | head -1 || true)
 if [ -z "$PORT" ]; then
@@ -23,10 +24,11 @@ if [ -z "$PORT" ]; then
   exit 1
 fi
 echo "烧录端口: $PORT"
+rm -f build/esp-idf/main/index.html.S build/esp-idf/main/CMakeFiles/__idf_main.dir/index.html.S.obj
 echo "开始编译并烧录，请不要关窗口..."
 idf.py -p "$PORT" build
 BIN=build/esp32p4_imx708_poe_cam.bin
-if ! grep -a -q "网络摄像机" "$BIN"; then
+if ! grep -a -q "save-source" "$BIN"; then
   echo "固件里还是没有新网页"
   exit 1
 fi
