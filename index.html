@@ -263,7 +263,17 @@ $("save-source").onclick = function () {
 };
 function post(url, body) {
   return fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body })
-    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); });
+    .then(function (r) {
+      return r.text().then(function (t) {
+        var j = null;
+        try { j = JSON.parse(t); } catch (e) {}
+        return { ok: r.ok && (!j || j.ok !== false), status: r.status, j: j, t: t };
+      });
+    });
+}
+function failText(x) {
+  var extra = (x && x.t) ? x.t.replace(/\s+/g, " ").slice(0, 80) : "";
+  return "保存失败" + (x && x.status ? "（" + x.status + "）" : "") + (extra ? " " + extra : "");
 }
 function imageBody() {
   var p = [];
@@ -275,13 +285,21 @@ function imageBody() {
   p.push("vflip=" + ($("vflip").checked ? 1 : 0));
   return p.join("&");
 }
-$("save-image").onclick = function () {
-  setMsg("msg-image", "正在保存…");
+var imageTimer = null;
+function saveImage(quiet) {
+  setMsg("msg-image", quiet ? "" : "正在保存…");
   post("/api/settings", imageBody()).then(function (x) {
-    setMsg("msg-image", x.ok ? "已保存" : "保存失败", !x.ok);
-    loadInfo();
-  }).catch(function () { setMsg("msg-image", "保存失败", true); });
-};
+    setMsg("msg-image", x.ok ? "已保存，预览马上会变" : failText(x), !x.ok);
+    if (x.ok) loadInfo();
+  }).catch(function () { setMsg("msg-image", "保存失败，请再点一次", true); });
+}
+$("save-image").onclick = function () { saveImage(false); };
+["brightness","contrast","saturation","jpeg_quality","mjpeg_fps","hflip","vflip"].forEach(function (id) {
+  $(id).addEventListener("change", function () {
+    clearTimeout(imageTimer);
+    imageTimer = setTimeout(function () { saveImage(true); }, 250);
+  });
+});
 $("save-video").onclick = function () {
   setMsg("msg-video", "正在保存…");
   var body = imageBody()
