@@ -26,9 +26,15 @@ data["IMX708"]["acc"]["ccm"]["table"] = [{
 agc = data["IMX708"].get("agc", {})
 luma = agc.get("luma_adjust")
 if isinstance(luma, dict) and "target" in luma:
-    luma["target"] = 118
+    luma["target"] = 175
+    luma["target_low"] = 80
+    luma["target_high"] = 220
+agc["mode"] = "low_light_priority"
+flicker = agc.get("anti_flicker")
+if isinstance(flicker, dict):
+    flicker["ac_freq"] = 50
 tuning.write_text(json.dumps(data, indent=2) + "\n")
-print("已换成 IMX708 日光色彩矩阵，自动白平衡小步调整")
+print("曝光目标从 118 调到 175，桌面会更接近手机那张的亮度")
 
 isp = Path("main/isp_controls.c")
 src = isp.read_text()
